@@ -1,45 +1,158 @@
-# 🏙️ RepareAqui - Colaborando juntos para uma cidade melhor
+# 🏙️ RepareAqui — Ouvindo Nosso Bairro • Salvador
 
-## 📖 Sobre o Projeto
-Projeto interdisciplinar unindo **Arquitetura, Urbanismo, Análise de Sistemas e Engenharia de Dados**, focado no paradigma das **Smart Cities**. A plataforma permite o mapeamento colaborativo de infraestrutura urbana (Web GIS) e a análise em lote (Batch Processing) dessas ocorrências na nuvem.
+**Versão:** 1.2.0 (Atualização: Experiência WebGIS aprimorada, SSO gov.br e Login Corporativo)
+
+O **RepareAqui** é uma plataforma WebGIS voltada para cidades inteligentes (*Smart Cities*) e zeladoria urbana participativa em Salvador-BA. O sistema permite que cidadãos relatem problemas de infraestrutura urbana diretamente em um mapa interativo, enquanto a gestão municipal (Prefeitura) acompanha os dados em um painel corporativo com mapas de calor (*Heatmaps*), filtros inteligentes e triagem automatizada por Inteligência Artificial.
+
+---
+
+## ✨ Novidades da Versão 1.2.0
+
+* **Autenticação Unificada via gov.br (`/portal-govbr`):** Portal SSO simulado em duas etapas (CPF com máscara automática + Senha) que autentica o cidadão e redireciona diretamente para o mapa logado com selo `gov.br`.
+* **Login Corporativo Exclusivo (`/login-corporativo`):** Autenticação institucional com e-mail e senha criptografada (`Werkzeug Password Hash`) e proteção de rota no Painel de Gestão.
+* **Novo Design Institucional**
+  * **Mapa do Cidadão (`/mapa`):** Mapa em tela cheia (`100vh x 100vw`) com menu superior flutuante em *Glassmorphism*, contador individual de registros do cidadão, menu suspenso no perfil do usuário e controles minimalistas.
+  * **Telas de Acesso (`/login` e `/login-corporativo`):** Layout espelhado (Fundo Azul com letras brancas para o Cidadão; Fundo Branco com letras azuis para o Corporativo) e modal de **Canais de Atendimento** (Fala Salvador 156, Ouvidoria e Prefeitura-Bairro).
+* **Página "Minhas Solicitações" (`/minhas-solicitacoes`):** Área dedicada para o cidadão acompanhar todos os seus chamados, número de protocolo, data/hora de abertura, secretaria responsável e status em tempo real.
+* **Botão "📍 Minha Localização" com Fallback Automático:** Usa a API de Geolocalização do navegador e conta com fallback inteligente via rede/IP para computadores Linux/Desktop sem chip GPS físico.
+* **Usabilidade baseada nas 10 Heurísticas de Nielsen:**
+  * Feedback visual não-bloqueante (*Toasts*), prevenção de duplo envio durante análise da IA, cancelamento do modo de seleção via botão ou tecla `Esc`, e exibição das colunas **Urgência (IA)** e **Órgão Sugerido (IA)** com busca e filtro por status no Painel Corporativo.
+* **Segurança, Clean Code e Exportação SIG:**
+  * Proteção contra *SQL Injection* via queries parametrizadas, validação rigorosa de coordenadas e payloads no [app.py](file:///home/fabio/Documentos/repare-aqui-webgis/app.py), e script modular [exportar_dados.py](file:///home/fabio/Documentos/repare-aqui-webgis/exportar_dados.py) para exportar dados em **CSV** e **GeoJSON** (compatível com QGIS).
+
+### Funcionalidades da Versão 1.1.0 (Mantidas e Aprimoradas)
+* **Triagem com Inteligência Artificial:** Integração com LLM (Google Gemini) via LangChain para analisar a descrição do problema, classificar o nível de urgência (`Baixa`, `Média`, `Alta`) e sugerir a secretaria responsável (`SEMAN`, `TRANSALVADOR`, `LIMPURB`, `DESAL`).
+* **Protocolo Único:** Geração de protocolos únicos baseados em *timestamp* e UUID (`REP-...`).
+* **Proteção de Sessão:** *Rollback* automático no banco de dados em caso de falhas externas.
+
+---
+
+## 🖥️ Interfaces do Sistema
+
+| Rota | Componente | Descrição |
+| :--- | :--- | :--- |
+| `/login` | `Login.jsx` | Acesso do Cidadão (Fundo Azul), botão **Entrar com gov.br**, login por código OTP via e-mail e modal de Canais de Atendimento. |
+| `/portal-govbr` | `PortalGovBr.jsx` | Ambiente de Autenticação Unificada gov.br (identificação por CPF e senha com redirecionamento automático). |
+| `/login-corporativo` | `LoginCorporativo.jsx` | Acesso Corporativo da Prefeitura (Fundo Branco com letras azuis) via e-mail institucional e senha. |
+| `/mapa` | `Mapa.jsx` | Mapa interativo em tela cheia com menu flutuante, botão **Minha Localização**, contador de registros do usuário e abertura de chamados. |
+| `/minhas-solicitacoes` | `MinhasSolicitacoes.jsx` | Histórico completo das solicitações abertas pelo cidadão logado com acompanhamento de status. |
+| `/painel` | `Dashboard.jsx` | Painel de Gestão Municipal com métricas, **Mapa de Calor (Heatmap)** com legenda, busca, filtros de status e colunas da IA. |
+
+---
 
 ## 🛠️ Tecnologias Utilizadas
-- **Frontend (Web GIS):** HTML5, CSS3, JavaScript, Leaflet.js, OpenStreetMap.
-- **Backend (API & Persistência):** Python, Flask, SQLite.
-- **Data Analytics (Big Data):** PySpark, Databricks (Serverless Compute).
 
-## 🗺️ Arquitetura e Passos de Desenvolvimento
-1. **O Mapa Básico:** Renderização cartográfica com Leaflet. ✅
-2. **A Interação:** Captura de coordenadas e formulários dinâmicos. ✅
-3. **O Backend:** API REST com Flask. ✅
-4. **Persistência de Dados:** Modelagem em banco SQLite (`INSERT` e `SELECT`). ✅
-5. **Visualização Georreferenciada:** Renderização em tempo real de marcadores no mapa. ✅
-6. **Módulo Analítico (Data Pipeline):** Script de extração de dados locais (SQLite para CSV) e processamento em nuvem utilizando PySpark para gerar métricas e visualizações interativas (`display()`) de zeladoria urbana. ✅
+**Frontend (Cidadão e Painel Corporativo)**
+* React.js (com Vite)
+* React Router DOM (Roteamento SPA)
+* Leaflet & React-Leaflet (WebGIS)
+* Leaflet.heat (Mapa de Calor de Densidade Urbana)
+* Axios (Consumo da API REST)
 
-## 🚀 Como Executar o Projeto Localmente
+**Backend (API RESTful & Geoprocessamento)**
+* Python 3 (Flask)
+* SQLAlchemy (ORM) & Werkzeug Security (Hash de Senhas)
+* LangChain & Google Generative AI (Agente Despachante Gemini)
+* PostgreSQL + PostGIS (Banco de Dados Principal via Docker)
+* SQLite3 (Protótipo leve e exportação rápida CSV/GeoJSON)
+
+---
+
+## 🚀 Passo a Passo para Rodar o Sistema Completo
 
 ### Pré-requisitos
-- Python 3.12+
-- Git
+* **Docker** e **Docker Compose** (ou PostgreSQL local rodando na porta `5432`)
+* **Python 3.10+**
+* **Node.js 18+** e **npm**
 
-### Configuração Inicial
-1. Clone o repositório:
-   `git clone https://github.com/fau-pereira/repare-aqui-webgis.git`
-2. Acesse a pasta do projeto e crie o ambiente virtual:
-   `python3 -m venv venv`
-3. Ative o ambiente virtual:
-   - Linux/Mac: `source venv/bin/activate`
-   - Windows: `venv\Scripts\activate`
-4. Instale as dependências:
-   `pip install flask`
+---
 
-### Executando a Aplicação
-1. Com o ambiente ativado, inicie o servidor:
-   `python app.py`
-2. Acesse `http://127.0.0.1:5000` no seu navegador. O banco de dados SQLite será criado automaticamente na primeira execução.
+### 1. Subir o Banco de Dados (PostgreSQL / PostGIS)
+Na raiz do projeto, inicie o container do banco de dados:
+```bash
+docker compose up -d
+```
+*(O banco `repareaqui` ficará ativo na porta `5432` com usuário `admin` e senha `adminpassword`).*
 
-## 📊 Como Executar o Módulo de Análise (Databricks)
-1. Execute `python exportar_dados.py` para gerar o dataset atualizado (`ocorrencias.csv`).
-2. Acesse sua conta no Databricks Workspace (Free Edition).
-3. Faça o upload do arquivo CSV para o seu Workspace.
-4. Importe o código `automacao_servidor.py` para um Notebook e execute as células para visualizar os gráficos de incidência.
+---
+
+### 2. Configurar e Rodar o Backend (API Flask + IA)
+Abra um novo terminal e entre na pasta `backend`:
+```bash
+cd backend
+```
+
+Crie e ative o ambiente virtual (caso ainda não tenha criado):
+```bash
+python -m venv venv
+source venv/bin/activate  # No Windows: venv\Scripts\activate
+```
+
+Instale as dependências:
+```bash
+pip install -r requirements.txt
+```
+
+Verifique o arquivo `.env` dentro da pasta `backend`:
+```env
+DATABASE_URL=postgresql://admin:adminpassword@localhost:5432/repareaqui
+SECRET_KEY=chave-secreta-repare-aqui-2026
+GOOGLE_API_KEY=sua_chave_do_google_ai_studio
+```
+
+Inicie o servidor Flask:
+```bash
+python run.py
+```
+* O servidor criará as tabelas automaticamente e cadastrará o usuário corporativo padrão:
+  * **E-mail Corporativo:** `admin@salvador.ba.gov.br`
+  * **Senha:** `admin123`
+* O backend ficará disponível em `http://localhost:5000`.
+
+---
+
+### 3. Configurar e Rodar o Frontend (React + Vite)
+Abra um terceiro terminal e entre na pasta `frontend`:
+```bash
+cd frontend
+```
+
+Instale os pacotes e inicie o servidor de desenvolvimento:
+```bash
+npm install
+npm run dev
+```
+* Acesse a aplicação no navegador em: **`http://localhost:5173`**
+
+---
+
+## 🧪 Roteiro de Teste de Ponta a Ponta (E2E)
+
+1. **Login via gov.br (`/login` → `/portal-govbr`):**
+   * Acesse `http://localhost:5173/login`.
+   * Clique em **Entrar com gov.br**, digite um CPF de 11 dígitos (ex.: `123.456.789-00`), informe seu nome e uma senha qualquer e clique em **Entrar**.
+   * Você será redirecionado automaticamente para `/mapa` já autenticado.
+2. **Mapeamento e Registro de Problema (`/mapa`):**
+   * Teste o botão **`📍 Minha Localização`** no canto inferior direito.
+   * Clique em **`+ Reportar Problema`**, selecione um ponto no mapa de Salvador, escolha a categoria, descreva o problema e clique em **Registrar Solicitação**.
+   * Veja a notificação com o número do protocolo gerado e o contador superior atualizar com o seu registro.
+3. **Acompanhamento do Cidadão (`/minhas-solicitacoes`):**
+   * Clique no seu nome no canto superior direito do mapa e selecione **📋 Minhas Solicitações** (ou clique no contador de registros no topo) para ver os detalhes do chamado recém-aberto.
+4. **Acesso e Gestão Corporativa (`/login-corporativo` → `/painel`):**
+   * Faça logout ou acesse `http://localhost:5173/login-corporativo`.
+   * Entre com `admin@salvador.ba.gov.br` e senha `admin123`.
+   * No **Painel de Gestão (`/painel`)**, confira os indicadores, o **Mapa de Calor**, a **Urgência** e o **Órgão Sugerido pela IA**, filtre os chamados e altere o status da ocorrência para **Em Andamento** ou **Resolvido**.
+   * Retorne para **Minhas Solicitações** na visão do cidadão e veja o status atualizado!
+
+---
+
+## 📦 Execução do Protótipo Leve e Exportação para QGIS (Opcional)
+
+Na raiz do projeto também estão disponíveis o protótipo em SQLite (`app.py`) e o exportador de dados geográficos (`exportar_dados.py`):
+```bash
+# Rodar protótipo SQLite na porta 5000
+FLASK_DEBUG=1 python app.py
+
+# Exportar dados do banco.db para CSV e GeoJSON (QGIS)
+python exportar_dados.py
+```

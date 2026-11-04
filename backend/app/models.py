@@ -8,6 +8,7 @@ class Usuario(db.Model):
     cpf = db.Column(db.String(11), unique=True, nullable=True)
     nome_completo = db.Column(db.String(150), nullable=False)
     email = db.Column(db.String(150), unique=True, nullable=False)
+    senha_hash = db.Column(db.String(255), nullable=True)
     tipo_perfil = db.Column(db.String(20), nullable=False, default='cidadao') # 'cidadao' ou 'corporativo'
 
 class Secretaria(db.Model):

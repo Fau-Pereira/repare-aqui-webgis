@@ -20,8 +20,12 @@ def registrar_ocorrencia():
         return jsonify({"erro": "Dados incompletos. Todos os campos são obrigatórios."}), 400
 
     try:
-        # SIMULAÇÃO DE USUÁRIO (Já que o login real ainda não está pronto)
-        usuario_atual = Usuario.query.first()
+        usuario_id_req = dados.get('usuario_id')
+        usuario_atual = Usuario.query.get(usuario_id_req) if usuario_id_req else None
+
+        # Fallback caso não tenha vindo usuario_id na requisição
+        if not usuario_atual:
+            usuario_atual = Usuario.query.first()
         if not usuario_atual:
             usuario_atual = Usuario(
                 nome_completo="Cidadão Teste", 
@@ -79,6 +83,7 @@ def listar_ocorrencias():
     
     lista_ocorrencias = [{
         "id": occ.id,
+        "usuario_id": occ.usuario_id,
         "protocolo": occ.protocolo,
         "tipo": occ.tipo,
         "descricao": occ.descricao,
@@ -93,12 +98,15 @@ def listar_ocorrencias():
 
 @cidadao_bp.route('/meu-historico', methods=['GET'])
 def meu_historico():
+    usuario_id = request.args.get('usuario_id')
     email_usuario = request.args.get('email')
-    
-    if not email_usuario:
-        return jsonify({"erro": "E-mail não fornecido"}), 400
-        
-    usuario = Usuario.query.filter_by(email=email_usuario).first()
+
+    usuario = None
+    if usuario_id:
+        usuario = Usuario.query.get(usuario_id)
+    if not usuario and email_usuario:
+        usuario = Usuario.query.filter_by(email=email_usuario).first()
+
     if not usuario:
         return jsonify({"erro": "Usuário não encontrado"}), 404
         
@@ -106,18 +114,20 @@ def meu_historico():
     
     historico = []
     for occ in ocorrencias:
-        secretaria_nome = "Aguardando triagem"
+        secretaria_nome = occ.secretaria_sugerida or "Aguardando triagem"
         
         if occ.secretaria_id:
             secretaria = Secretaria.query.get(occ.secretaria_id)
             secretaria_nome = secretaria.nome if secretaria else secretaria_nome
                 
         historico.append({
+            "id": occ.id,
             "protocolo": occ.protocolo,
             "tipo": occ.tipo,
+            "descricao": occ.descricao,
             "status": occ.status,
             "secretaria_responsavel": secretaria_nome,
-            "data_solicitacao": occ.data_criacao.strftime("%d/%m/%Y %H:%M") if occ.data_criacao else "N/A"
+            "data_solicitacao": occ.data_criacao.strftime("%d/%m/%Y às %H:%M") if occ.data_criacao else "N/A"
         })
         
     return jsonify(historico), 200

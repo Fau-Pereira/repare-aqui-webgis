@@ -16,6 +16,8 @@ def listar_todas_ocorrencias():
             "tipo": occ.tipo,
             "descricao": occ.descricao,
             "status": occ.status,
+            "urgencia": occ.urgencia or "Não avaliada",
+            "secretaria_sugerida": occ.secretaria_sugerida or "Triagem Manual",
             "latitude": occ.latitude,
             "longitude": occ.longitude,
             "data_criacao": occ.data_criacao.strftime("%d/%m/%Y %H:%M") if occ.data_criacao else "N/A"

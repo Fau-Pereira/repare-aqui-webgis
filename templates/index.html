@@ -32,6 +32,21 @@
         .form-popup button:hover {
             background-color: #0056b3;
         }
+
+        /* Botão de Minha Localização no mapa */
+        .btn-localizacao {
+            background-color: white;
+            border: 2px solid rgba(0, 0, 0, 0.2);
+            border-radius: 4px;
+            padding: 8px 12px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 1px 5px rgba(0,0,0,0.4);
+        }
+        .btn-localizacao:hover {
+            background-color: #f4f4f4;
+        }
     </style>
 </head>
 <body>
@@ -50,6 +65,100 @@
         }).addTo(map);
 
         var popup = L.popup();
+
+        // Variáveis para guardar o marcador e o círculo de precisão da localização atual
+        var marcadorUsuario = null;
+        var circuloPrecisao = null;
+
+        // Cria o controle do botão "Minha Localização" no canto superior direito
+        var controleLocalizacao = L.control({ position: 'topright' });
+
+        controleLocalizacao.onAdd = function(map) {
+            var botao = L.DomUtil.create('button', 'btn-localizacao');
+            botao.innerHTML = '📍 Minha Localização';
+            botao.title = 'Centralizar na minha localização atual';
+
+            // Impede que o clique no botão abra o popup de "Reportar Problema" no mapa ao fundo
+            L.DomEvent.disableClickPropagation(botao);
+
+            botao.onclick = function() {
+                irParaMinhaLocalizacao(botao);
+            };
+
+            return botao;
+        };
+
+        controleLocalizacao.addTo(map);
+
+        // Função auxiliar para desenhar a posição do usuário no mapa
+        function mostrarPosicaoUsuario(lat, lng, precisao, botao) {
+            if (marcadorUsuario) map.removeLayer(marcadorUsuario);
+            if (circuloPrecisao) map.removeLayer(circuloPrecisao);
+
+            map.setView([lat, lng], 16);
+
+            circuloPrecisao = L.circle([lat, lng], { radius: precisao }).addTo(map);
+            marcadorUsuario = L.marker([lat, lng]).addTo(map)
+                .bindPopup("<b>Você está aqui!</b>")
+                .openPopup();
+
+            botao.innerHTML = '📍 Minha Localização';
+            botao.disabled = false;
+        }
+
+        // Fallback via IP caso o computador/Linux não tenha serviço de GPS ativo
+        function buscarLocalizacaoPorIP(botao) {
+            fetch('https://ipapi.co/json/')
+                .then(res => res.json())
+                .then(dados => {
+                    if (dados && dados.latitude && dados.longitude) {
+                        mostrarPosicaoUsuario(dados.latitude, dados.longitude, 500, botao);
+                    } else {
+                        throw new Error("Sem coordenadas no retorno de IP");
+                    }
+                })
+                .catch(() => {
+                    botao.innerHTML = '📍 Minha Localização';
+                    botao.disabled = false;
+                    alert("Não foi possível obter sua localização atual.");
+                });
+        }
+
+        // Função que usa a API de Geolocalização do navegador com fallback automático
+        function irParaMinhaLocalizacao(botao) {
+            botao.innerHTML = '⏳ Localizando...';
+            botao.disabled = true;
+
+            if (!navigator.geolocation) {
+                buscarLocalizacaoPorIP(botao);
+                return;
+            }
+
+            navigator.geolocation.getCurrentPosition(
+                function(posicao) {
+                    mostrarPosicaoUsuario(
+                        posicao.coords.latitude,
+                        posicao.coords.longitude,
+                        posicao.coords.accuracy || 100,
+                        botao
+                    );
+                },
+                function(erro) {
+                    if (erro.code === erro.PERMISSION_DENIED) {
+                        botao.innerHTML = '📍 Minha Localização';
+                        botao.disabled = false;
+                        alert("Permissão de localização negada. Ative a permissão no navegador.");
+                    } else {
+                        buscarLocalizacaoPorIP(botao);
+                    }
+                },
+                {
+                    enableHighAccuracy: false,
+                    timeout: 6000,
+                    maximumAge: 60000
+                }
+            );
+        }
 
         // 2. Função de clique no mapa (Abre o formulário)
         function aoClicarNoMapa(e) {
