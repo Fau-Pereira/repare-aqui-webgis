@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import { publicApi } from '../services/api';
+import { useAuth } from '../context/useAuth';
+import CanaisModal from '../components/CanaisModal';
 
 export default function Login() {
   const [email, setEmail] = useState('');
@@ -8,6 +10,7 @@ export default function Login() {
   const [etapa, setEtapa] = useState(1);
   const [mensagem, setMensagem] = useState('');
   const [mostrarCanais, setMostrarCanais] = useState(false);
+  const { loginCidadao } = useAuth();
   const navigate = useNavigate();
 
   const fonteModerna = "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
@@ -16,11 +19,11 @@ export default function Login() {
     e.preventDefault();
     setMensagem('Solicitando...');
     try {
-      await axios.post('/api/auth/solicitar-token', { email });
+      const res = await publicApi.post('/auth/solicitar-token', { email });
       setEtapa(2);
-      setMensagem('Código gerado! Verifique a aba do terminal do backend.');
+      setMensagem(res.data?.mensagem || 'Código gerado! Verifique seu e-mail ou o log em modo desenvolvimento.');
     } catch (error) {
-      setMensagem('Erro ao solicitar acesso. Verifique se o Flask está rodando.');
+      setMensagem(error.response?.data?.erro || 'Erro ao solicitar acesso. Verifique se o backend está ativo.');
     }
   };
 
@@ -28,11 +31,11 @@ export default function Login() {
     e.preventDefault();
     setMensagem('Validando...');
     try {
-      const res = await axios.post('/api/auth/validar-token', { email, codigo });
-      localStorage.setItem('usuario', JSON.stringify(res.data.usuario));
+      const res = await publicApi.post('/auth/validar-token', { email, codigo });
+      loginCidadao(res.data.access_token, res.data.usuario);
       navigate('/mapa');
     } catch (error) {
-      setMensagem('Código inválido ou expirado.');
+      setMensagem(error.response?.data?.erro || 'Código inválido ou expirado.');
     }
   };
 
@@ -94,6 +97,26 @@ export default function Login() {
 
         {/* Canto Superior Direito: Acesso Corporativo e Canais de Atendimento */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+          <button
+            type="button"
+            onClick={() => navigate('/transparencia')}
+            style={{
+              background: 'rgba(255, 255, 255, 0.12)',
+              color: 'white',
+              border: '1px solid rgba(255, 255, 255, 0.35)',
+              borderRadius: '999px',
+              padding: '0.55rem 1.15rem',
+              fontSize: '0.88rem',
+              fontWeight: '600',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.45rem',
+            }}
+          >
+            <span>📊</span> Transparência
+          </button>
+
           <button
             type="button"
             onClick={() => setMostrarCanais(true)}
@@ -193,6 +216,7 @@ export default function Login() {
           >
             <span>Entrar com</span>
             <span style={{ fontWeight: '900', fontSize: '1.15rem', letterSpacing: '-0.5px' }}>gov.br</span>
+            <span style={{ fontSize: '0.72rem', fontWeight: '600', opacity: 0.9 }}>(Demo)</span>
           </button>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', color: '#94a3b8', fontSize: '0.82rem', marginBottom: '0.8rem' }}>
@@ -268,6 +292,10 @@ export default function Login() {
               </button>
             </form>
           )}
+
+          <p style={{ marginTop: '1.2rem', marginBottom: 0, fontSize: '0.75rem', color: '#64748b', lineHeight: 1.45, textAlign: 'left', background: '#f8fafc', padding: '0.65rem 0.8rem', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+            <strong>Privacidade (LGPD):</strong> Seus dados de identificação são utilizados exclusivamente para autenticação e acompanhamento de solicitações de zeladoria urbana e não são exibidos publicamente no mapa.
+          </p>
         </div>
       </main>
 
@@ -276,68 +304,7 @@ export default function Login() {
         RepareAqui • Ouvindo Nosso Bairro — Prefeitura Municipal de Salvador
       </footer>
 
-      {/* Modal de Canais de Atendimento */}
-      {mostrarCanais && (
-        <div
-          onClick={() => setMostrarCanais(false)}
-          style={{
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            width: '100%',
-            height: '100%',
-            background: 'rgba(15, 23, 42, 0.55)',
-            backdropFilter: 'blur(4px)',
-            zIndex: 3000,
-            display: 'flex',
-            justifyContent: 'center',
-            alignItems: 'center'
-          }}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              background: 'white',
-              color: '#0f172a',
-              borderRadius: '16px',
-              padding: '2rem',
-              width: '90%',
-              maxWidth: '440px',
-              boxShadow: '0 20px 50px rgba(0, 0, 0, 0.3)'
-            }}
-          >
-            <h3 style={{ marginTop: 0, color: '#004aad', fontSize: '1.25rem' }}>
-              📞 Canais de Atendimento
-            </h3>
-            <p style={{ color: '#475569', fontSize: '0.9rem', lineHeight: 1.5 }}>
-              Precisa de suporte ou deseja acompanhar solicitações por outros meios oficiais da Prefeitura de Salvador?
-            </p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem', margin: '1.2rem 0', fontSize: '0.9rem' }}>
-              <div style={{ background: '#f8fafc', padding: '0.85rem 1rem', borderRadius: '8px', borderLeft: '4px solid #004aad' }}>
-                <strong>Fala Salvador (Central 156)</strong>
-                <div style={{ color: '#64748b', fontSize: '0.85rem', marginTop: '2px' }}>Atendimento 24h • Disque 156</div>
-              </div>
-              <div style={{ background: '#f8fafc', padding: '0.85rem 1rem', borderRadius: '8px', borderLeft: '4px solid #004aad' }}>
-                <strong>Ouvidoria Geral do Município</strong>
-                <div style={{ color: '#64748b', fontSize: '0.85rem', marginTop: '2px' }}>ouvidoria@salvador.ba.gov.br</div>
-              </div>
-              <div style={{ background: '#f8fafc', padding: '0.85rem 1rem', borderRadius: '8px', borderLeft: '4px solid #004aad' }}>
-                <strong>Prefeitura-Bairro</strong>
-                <div style={{ color: '#64748b', fontSize: '0.85rem', marginTop: '2px' }}>Atendimento presencial nas unidades regionais</div>
-              </div>
-            </div>
-            <div style={{ textAlign: 'right' }}>
-              <button
-                type="button"
-                onClick={() => setMostrarCanais(false)}
-                style={{ background: '#004aad', color: 'white', border: 'none', borderRadius: '8px', padding: '0.65rem 1.3rem', fontWeight: '700', cursor: 'pointer' }}
-              >
-                Fechar
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <CanaisModal aberto={mostrarCanais} aoFechar={() => setMostrarCanais(false)} modo="cidadao" />
     </div>
   );
 }

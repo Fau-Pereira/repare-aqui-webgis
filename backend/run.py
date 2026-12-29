@@ -1,35 +1,27 @@
-from sqlalchemy import text
-from werkzeug.security import generate_password_hash
-from app import create_app, db
-# Importamos os modelos para o SQLAlchemy reconhecê-los antes de criar as tabelas
-from app.models import Usuario, Secretaria, Ocorrencia, HistoricoStatus
+import logging
+import os
 
+from app import create_app
+from app.models import (  # noqa: F401
+    CategoriaOcorrencia,
+    HistoricoStatus,
+    Ocorrencia,
+    Secretaria,
+    TokenAcesso,
+    Usuario,
+)
+
+logger = logging.getLogger(__name__)
 app = create_app()
 
-if __name__ == '__main__':
-    # Cria as tabelas automaticamente no banco se elas não existirem
-    with app.app_context():
-        db.create_all()
-        # Garante que a coluna senha_hash exista caso a tabela usuarios tenha sido criada antes
-        try:
-            db.session.execute(text("ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS senha_hash VARCHAR(255)"))
-            db.session.commit()
-        except Exception:
-            db.session.rollback()
 
-        # Cria usuário gestor corporativo padrão se ainda não existir
-        gestor_padrao = Usuario.query.filter_by(email='admin@salvador.ba.gov.br').first()
-        if not gestor_padrao:
-            gestor_padrao = Usuario(
-                nome_completo='Gestor Municipal',
-                email='admin@salvador.ba.gov.br',
-                senha_hash=generate_password_hash('admin123'),
-                tipo_perfil='corporativo'
-            )
-            db.session.add(gestor_padrao)
-            db.session.commit()
-            print("👤 Usuário corporativo padrão criado (admin@salvador.ba.gov.br / senha: admin123)")
-
-        print("✅ Tabelas verificadas/criadas com sucesso!")
-        
-    app.run(debug=True, host='0.0.0.0', port=5000)
+if __name__ == "__main__":
+    logger.info(
+        "Iniciando servidor de desenvolvimento Flask. "
+        "Para aplicar migrações use 'flask --app wsgi:app db upgrade', "
+        "'flask --app wsgi:app seed-catalogos' e 'flask --app wsgi:app create-admin'."
+    )
+    modo_debug = os.getenv("FLASK_DEBUG", "0") == "1"
+    host = os.getenv("FLASK_HOST", "127.0.0.1")
+    port = int(os.getenv("FLASK_PORT", "5000"))
+    app.run(debug=modo_debug, host=host, port=port)
