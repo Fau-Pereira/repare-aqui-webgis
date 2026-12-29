@@ -67,47 +67,51 @@ O **RepareAqui** é uma plataforma WebGIS voltada para cidades inteligentes (*Sm
 
 ---
 
-### 1. Subir o Banco de Dados (PostgreSQL / PostGIS)
-Na raiz do projeto, inicie o container do banco de dados:
+### 1. Configurar Variáveis de Ambiente e Subir o Banco de Dados (PostgreSQL / PostGIS)
+Na raiz do projeto, copie o arquivo de exemplo e defina credenciais fortes (nunca versione `.env`):
+```bash
+cp .env.example .env
+cp backend/.env.example backend/.env
+```
+Edite `.env` e `backend/.env` preenchendo `POSTGRES_USER`, `POSTGRES_PASSWORD`, `DATABASE_URL`, `SECRET_KEY` e `JWT_SECRET_KEY` (dica: gere chaves seguras com `python -c "import secrets; print(secrets.token_hex(32))"`).
+
+Em seguida, inicie o container do banco de dados:
 ```bash
 docker compose up -d
 ```
-*(O banco `repareaqui` ficará ativo na porta `5432` com usuário `admin` e senha `adminpassword`).*
+*(O banco ficará acessível apenas localmente em `127.0.0.1:5432` com healthcheck automático.)*
 
 ---
 
-### 2. Configurar e Rodar o Backend (API Flask + IA)
+### 2. Configurar e Rodar o Backend (API Flask + JWT + RBAC + IA)
 Abra um novo terminal e entre na pasta `backend`:
 ```bash
 cd backend
 ```
 
-Crie e ative o ambiente virtual (caso ainda não tenha criado):
+Crie e ative o ambiente virtual:
 ```bash
-python -m venv venv
-source venv/bin/activate  # No Windows: venv\Scripts\activate
+python -m venv .venv
+source .venv/bin/activate  # No Windows: .venv\Scripts\activate
 ```
 
-Instale as dependências:
+Instale as dependências da aplicação (ou `requirements-dev.txt` para incluir `pytest` e `ruff`):
 ```bash
 pip install -r requirements.txt
 ```
 
-Verifique o arquivo `.env` dentro da pasta `backend`:
-```env
-DATABASE_URL=postgresql://admin:adminpassword@localhost:5432/repareaqui
-SECRET_KEY=chave-secreta-repare-aqui-2026
-GOOGLE_API_KEY=sua_chave_do_google_ai_studio
+Crie o usuário gestor corporativo via CLI (sem credenciais fixas no código):
+```bash
+flask --app run:app create-admin
 ```
 
-Inicie o servidor Flask:
+Inicie o servidor Flask (por padrão `FLASK_DEBUG=0` e `FLASK_HOST=127.0.0.1`):
 ```bash
 python run.py
 ```
-* O servidor criará as tabelas automaticamente e cadastrará o usuário corporativo padrão:
-  * **E-mail Corporativo:** `admin@salvador.ba.gov.br`
-  * **Senha:** `admin123`
-* O backend ficará disponível em `http://localhost:5000`.
+* O backend ficará disponível em `http://127.0.0.1:5000`.
+* **Segurança:** Todas as rotas `/api/corporativo/*` exigem JWT com perfil `corporativo`; `/api/cidadao/registrar`, `/api/cidadao/minhas-ocorrencias` e `/api/cidadao/meu-historico` exigem JWT válido do titular.
+* **Aviso gov.br:** A tela `/portal-govbr` é uma **simulação local de demonstração** (controlada por `DEMO_GOVBR_ENABLED=true`) e não possui integração oficial OIDC com o gov.br.
 
 ---
 
@@ -139,8 +143,8 @@ npm run dev
 3. **Acompanhamento do Cidadão (`/minhas-solicitacoes`):**
    * Clique no seu nome no canto superior direito do mapa e selecione **📋 Minhas Solicitações** (ou clique no contador de registros no topo) para ver os detalhes do chamado recém-aberto.
 4. **Acesso e Gestão Corporativa (`/login-corporativo` → `/painel`):**
-   * Faça logout ou acesse `http://localhost:5173/login-corporativo`.
-   * Entre com `admin@salvador.ba.gov.br` e senha `admin123`.
+   * Acesse `http://localhost:5173/login-corporativo`.
+   * Entre com o e-mail e a senha criados anteriormente via `flask --app run:app create-admin`.
    * No **Painel de Gestão (`/painel`)**, confira os indicadores, o **Mapa de Calor**, a **Urgência** e o **Órgão Sugerido pela IA**, filtre os chamados e altere o status da ocorrência para **Em Andamento** ou **Resolvido**.
    * Retorne para **Minhas Solicitações** na visão do cidadão e veja o status atualizado!
 

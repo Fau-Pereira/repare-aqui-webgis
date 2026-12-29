@@ -1,4 +1,12 @@
 # --------------------------
+# AMBIENTE E SEGREDOS
+# --------------------------
+.env
+.env.*
+!.env.example
+!backend/.env.example
+
+# --------------------------
 # FRONTEND (React / Node)
 # --------------------------
 frontend/node_modules/
@@ -10,12 +18,31 @@ frontend/.env.local
 # --------------------------
 # BACKEND (Python / Flask)
 # --------------------------
+.venv/
+venv/
+backend/.venv/
 backend/venv/
 backend/__pycache__/
+**/__pycache__/
 *.pyc
 *.pyo
 *.pyd
+.pytest_cache/
+.coverage
+htmlcov/
 backend/.env
+
+# --------------------------
+# BANCOS LOCAIS, UPLOADS E LAKEHOUSE LOCAL
+# --------------------------
+*.db
+*.sqlite
+*.sqlite3
+backend/uploads/
+backend/instance/
+data-analytics/lakehouse/
+ocorrencias_exportadas.csv
+ocorrencias_exportadas.geojson
 
 # --------------------------
 # SISTEMA OPERACIONAL / IDE

@@ -1,189 +1,250 @@
-import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MapContainer, TileLayer, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet.heat';
 import 'leaflet/dist/leaflet.css';
 
-// Sub-componente que aplica a camada de calor no mapa
+import { corporativoApi } from '../services/api';
+import { useAuth } from '../context/useAuth';
+import { UrgenciaBadge } from '../components/StatusBadge';
+import Toast from '../components/Toast';
+
+const CENTRO_SALVADOR = [-12.9777, -38.5016];
+const TILE_URL = import.meta.env.VITE_TILE_URL || 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+
+function pesoUrgencia(urgencia) {
+  if (urgencia === 'Alta') return 1.0;
+  if (urgencia === 'Média') return 0.65;
+  if (urgencia === 'Baixa') return 0.35;
+  return 0.5;
+}
+
 function HeatmapLayer({ dados }) {
   const map = useMap();
 
   useEffect(() => {
-    if (!map || dados.length === 0) return;
-
-    // Converte nossas ocorrências no formato exigido pelo plugin: [lat, lng, intensidade]
-    const pontosDeCalor = dados.map(occ => [occ.latitude, occ.longitude, 1]);
-
+    if (!map || dados.length === 0) return undefined;
+    const pontosDeCalor = dados.map((occ) => [occ.latitude, occ.longitude, pesoUrgencia(occ.urgencia)]);
     const camada = L.heatLayer(pontosDeCalor, {
-      radius: 25, // Tamanho do raio de cada ponto
-      blur: 15,   // Nível de desfoque para misturar as cores
+      radius: 25,
+      blur: 15,
       maxZoom: 13,
-      gradient: { 0.4: '#004aad', 0.6: '#ffc107', 1.0: '#d9534f' } // Azul -> Amarelo -> Vermelho
+      gradient: { 0.4: '#004aad', 0.6: '#ffc107', 1.0: '#d9534f' },
     }).addTo(map);
-
-    return () => {
-      map.removeLayer(camada); // Limpa a camada ao atualizar
-    };
+    return () => map.removeLayer(camada);
   }, [map, dados]);
 
   return null;
 }
 
 export default function Dashboard() {
+  const { logoutCorporativo } = useAuth();
   const [ocorrencias, setOcorrencias] = useState([]);
+  const [meta, setMeta] = useState({ page: 1, per_page: 20, total: 0, total_pages: 1 });
+  const [resumo, setResumo] = useState({ total: 0, abertos: 0, em_andamento: 0, resolvidos: 0, taxa_resolucao_pct: 0, tempo_medio_resolucao_horas: null, taxa_concordancia_ia_pct: null });
+  const [territoriosResumo, setTerritoriosResumo] = useState([]);
   const [carregando, setCarregando] = useState(true);
+  const [atualizandoId, setAtualizandoId] = useState(null);
+  const [revisandoOcc, setRevisandoOcc] = useState(null);
+  const [revUrgencia, setRevUrgencia] = useState('Média');
+  const [revSecretaria, setRevSecretaria] = useState('SEMAN');
+  const [revObs, setRevObs] = useState('');
   const [filtroStatus, setFiltroStatus] = useState('Todos');
   const [busca, setBusca] = useState('');
+  const [pagina, setPagina] = useState(1);
   const [notificacao, setNotificacao] = useState(null);
   const navigate = useNavigate();
 
-  const exibirNotificacao = (texto, tipo = 'sucesso') => {
+  const exibirNotificacao = useCallback((texto, tipo = 'sucesso') => {
     setNotificacao({ texto, tipo });
-    setTimeout(() => setNotificacao(null), 3500);
-  };
+  }, []);
 
-  const buscarOcorrencias = async () => {
-    try {
-      const res = await axios.get('/api/corporativo/ocorrencias');
-      setOcorrencias(res.data);
-    } catch (error) {
-      console.error("Erro ao buscar dados corporativos:", error);
-      exibirNotificacao("Erro ao carregar os chamados do servidor.", "erro");
-    } finally {
-      setCarregando(false);
-    }
-  };
+  const carregarPagina = useCallback(async () => {
+    const res = await corporativoApi.get('/corporativo/ocorrencias', {
+      params: {
+        page: pagina,
+        per_page: 20,
+        status: filtroStatus !== 'Todos' ? filtroStatus : undefined,
+        q: busca.trim() || undefined,
+      },
+    });
+    return res.data;
+  }, [pagina, filtroStatus, busca]);
 
-  useEffect(() => {
-    const gestorSalvo = localStorage.getItem('usuario_corporativo');
-    if (!gestorSalvo) {
+  const aplicarResposta = useCallback((dados) => {
+    setOcorrencias(dados.items || []);
+    setMeta(dados.meta || { page: 1, per_page: 20, total: 0, total_pages: 1 });
+    if (dados.resumo) setResumo(dados.resumo);
+  }, []);
+
+  const tratarErroCarregamento = useCallback((error) => {
+    if (error.response?.status === 401 || error.response?.status === 403) {
+      logoutCorporativo();
       navigate('/login-corporativo');
       return;
     }
-    buscarOcorrencias();
-  }, [navigate]);
+    exibirNotificacao('Erro ao carregar os chamados do servidor.', 'erro');
+  }, [logoutCorporativo, navigate, exibirNotificacao]);
 
-  const sairDoPainel = () => {
-    localStorage.removeItem('usuario_corporativo');
-    navigate('/login-corporativo');
-  };
+  const buscarOcorrencias = useCallback(async () => {
+    try {
+      const dados = await carregarPagina();
+      aplicarResposta(dados);
+    } catch (error) {
+      tratarErroCarregamento(error);
+    } finally {
+      setCarregando(false);
+    }
+  }, [carregarPagina, aplicarResposta, tratarErroCarregamento]);
+
+  useEffect(() => {
+    let ativo = true;
+    carregarPagina()
+      .then((dados) => {
+        if (ativo) aplicarResposta(dados);
+      })
+      .catch((error) => {
+        if (ativo) tratarErroCarregamento(error);
+      })
+      .finally(() => {
+        if (ativo) setCarregando(false);
+      });
+    corporativoApi.get('/corporativo/territorios/resumo')
+      .then((res) => {
+        if (ativo && Array.isArray(res.data)) setTerritoriosResumo(res.data);
+      })
+      .catch(() => {});
+    return () => {
+      ativo = false;
+    };
+  }, [carregarPagina, aplicarResposta, tratarErroCarregamento]);
 
   const atualizarStatus = async (id, novoStatus) => {
+    if (atualizandoId === id) return;
+    setAtualizandoId(id);
     try {
-      await axios.put(`/api/corporativo/ocorrencias/${id}/status`, { status: novoStatus });
+      await corporativoApi.put(`/corporativo/ocorrencias/${id}/status`, { status: novoStatus });
       exibirNotificacao(`Status atualizado para "${novoStatus}"!`);
       buscarOcorrencias();
     } catch (error) {
-      exibirNotificacao("Erro ao atualizar o status.", "erro");
+      if (error.response?.status === 401 || error.response?.status === 403) {
+        logoutCorporativo();
+        navigate('/login-corporativo');
+        return;
+      }
+      exibirNotificacao(error.response?.data?.erro || 'Erro ao atualizar o status.', 'erro');
+    } finally {
+      setAtualizandoId(null);
     }
   };
 
-  const total = ocorrencias.length;
-  const abertos = ocorrencias.filter(o => o.status === 'Aberto').length;
-  const emAndamento = ocorrencias.filter(o => o.status === 'Em Andamento').length;
-  const resolvidos = ocorrencias.filter(o => o.status === 'Resolvido').length;
-
-  const ocorrenciasFiltradas = ocorrencias.filter((occ) => {
-    const bateStatus = filtroStatus === 'Todos' || occ.status === filtroStatus;
-    const termo = busca.toLowerCase();
-    const bateBusca =
-      !termo ||
-      (occ.protocolo || '').toLowerCase().includes(termo) ||
-      (occ.tipo || '').toLowerCase().includes(termo) ||
-      (occ.descricao || '').toLowerCase().includes(termo) ||
-      (occ.secretaria_sugerida || '').toLowerCase().includes(termo);
-    return bateStatus && bateBusca;
-  });
-
-  const corUrgencia = (urgencia) => {
-    if (urgencia === 'Alta') return { background: '#f8d7da', color: '#842029' };
-    if (urgencia === 'Média') return { background: '#fff3cd', color: '#856404' };
-    if (urgencia === 'Baixa') return { background: '#d1e7dd', color: '#0f5132' };
-    return { background: '#e9ecef', color: '#495057' };
+  const abrirRevisaoHitl = (occ) => {
+    setRevisandoOcc(occ);
+    setRevUrgencia(['Baixa', 'Média', 'Alta'].includes(occ.urgencia) ? occ.urgencia : 'Média');
+    setRevSecretaria(['SEMAN', 'TRANSALVADOR', 'LIMPURB', 'DESAL'].includes(occ.secretaria_atribuida) ? occ.secretaria_atribuida : 'SEMAN');
+    setRevObs('');
   };
 
-  const fonteCabecalho = "'Neutra Text', sans-serif";
-  const fonteCorpo = "'Kelson Sans', sans-serif";
-  const centroSalvador = [-12.9777, -38.5016];
+  const salvarRevisaoHitl = async (e) => {
+    e.preventDefault();
+    if (!revisandoOcc) return;
+    try {
+      await corporativoApi.put(`/corporativo/ocorrencias/${revisandoOcc.id}/triagem`, {
+        urgencia: revUrgencia,
+        secretaria_sigla: revSecretaria,
+        observacao: revObs || undefined,
+      });
+      exibirNotificacao(`Triagem de ${revisandoOcc.protocolo} revisada (HITL)!`);
+      setRevisandoOcc(null);
+      buscarOcorrencias();
+    } catch (error) {
+      exibirNotificacao(error.response?.data?.erro || 'Erro ao salvar revisão de triagem.', 'erro');
+    }
+  };
+
+  const baixarExportacao = async (formato) => {
+    try {
+      const res = await corporativoApi.get('/corporativo/exportar', {
+        params: { formato, status: filtroStatus !== 'Todos' ? filtroStatus : undefined },
+        responseType: 'blob',
+      });
+      const url = window.URL.createObjectURL(new Blob([res.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `repareaqui_ocorrencias.${formato}`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      exibirNotificacao(`Arquivo ${formato.toUpperCase()} exportado com sucesso!`);
+    } catch {
+      exibirNotificacao(`Erro ao exportar ${formato.toUpperCase()}.`, 'erro');
+    }
+  };
+
+  const fonte = "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
 
   return (
-    <div style={{ padding: '2rem', fontFamily: fonteCorpo, maxWidth: '1200px', margin: '0 auto', backgroundColor: '#f4f7f6', minHeight: '100vh' }}>
-      
-      {/* Cabeçalho */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
-        <h2 style={{ color: '#004aad', margin: 0, fontFamily: fonteCabecalho, letterSpacing: '1px' }}>
-          Painel de Gestão - Salvador
-        </h2>
-        <div style={{ display: 'flex', gap: '0.8rem' }}>
-          <button
-            onClick={() => navigate('/mapa')}
-            style={{ padding: '0.8rem 1.2rem', background: '#6c757d', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold', fontFamily: fonteCorpo }}
-          >
-            Voltar ao Mapa (Cidadão)
+    <div style={{ padding: '2rem', fontFamily: fonte, maxWidth: '1220px', margin: '0 auto', backgroundColor: '#f4f7f6', minHeight: '100vh' }}>
+      <Toast notificacao={notificacao} aoFechar={() => setNotificacao(null)} duracaoMs={3500} posicao="top-right" />
+
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.8rem' }}>
+        <h2 style={{ color: '#004aad', margin: 0 }}>Painel de Gestão - Salvador</h2>
+        <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+          <button type="button" onClick={() => baixarExportacao('csv')} style={{ padding: '0.65rem 1rem', background: '#0f766e', color: 'white', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}>
+            ⬇ CSV
+          </button>
+          <button type="button" onClick={() => baixarExportacao('geojson')} style={{ padding: '0.65rem 1rem', background: '#004aad', color: 'white', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}>
+            ⬇ GeoJSON (QGIS)
+          </button>
+          <button type="button" onClick={() => navigate('/mapa')} style={{ padding: '0.65rem 1rem', background: '#6c757d', color: 'white', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}>
+            Mapa (Cidadão)
           </button>
           <button
-            onClick={sairDoPainel}
-            style={{ padding: '0.8rem 1.2rem', background: '#d9534f', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold', fontFamily: fonteCorpo }}
+            type="button"
+            onClick={() => {
+              logoutCorporativo();
+              navigate('/login-corporativo');
+            }}
+            style={{ padding: '0.65rem 1rem', background: '#d9534f', color: 'white', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}
           >
             Sair
           </button>
         </div>
       </div>
 
-      {/* Grid de 12 colunas para as Métricas */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(12, 1fr)', gap: '1.5rem', marginBottom: '2rem' }}>
-        <div style={{ gridColumn: 'span 3', background: 'white', padding: '1.5rem', borderRadius: '8px', boxShadow: '0 2px 4px rgba(0,0,0,0.05)', borderLeft: '5px solid #6c757d' }}>
-          <h4 style={{ margin: 0, color: '#6c757d', fontSize: '0.9rem', textTransform: 'uppercase' }}>Total</h4>
-          <p style={{ margin: '0.5rem 0 0 0', fontSize: '2rem', fontWeight: 'bold', color: '#343a40' }}>{total}</p>
-        </div>
-        <div style={{ gridColumn: 'span 3', background: 'white', padding: '1.5rem', borderRadius: '8px', boxShadow: '0 2px 4px rgba(0,0,0,0.05)', borderLeft: '5px solid #ffc107' }}>
-          <h4 style={{ margin: 0, color: '#6c757d', fontSize: '0.9rem', textTransform: 'uppercase' }}>Abertos</h4>
-          <p style={{ margin: '0.5rem 0 0 0', fontSize: '2rem', fontWeight: 'bold', color: '#343a40' }}>{abertos}</p>
-        </div>
-        <div style={{ gridColumn: 'span 3', background: 'white', padding: '1.5rem', borderRadius: '8px', boxShadow: '0 2px 4px rgba(0,0,0,0.05)', borderLeft: '5px solid #17a2b8' }}>
-          <h4 style={{ margin: 0, color: '#6c757d', fontSize: '0.9rem', textTransform: 'uppercase' }}>Em Andamento</h4>
-          <p style={{ margin: '0.5rem 0 0 0', fontSize: '2rem', fontWeight: 'bold', color: '#343a40' }}>{emAndamento}</p>
-        </div>
-        <div style={{ gridColumn: 'span 3', background: 'white', padding: '1.5rem', borderRadius: '8px', boxShadow: '0 2px 4px rgba(0,0,0,0.05)', borderLeft: '5px solid #28a745' }}>
-          <h4 style={{ margin: 0, color: '#6c757d', fontSize: '0.9rem', textTransform: 'uppercase' }}>Resolvidos</h4>
-          <p style={{ margin: '0.5rem 0 0 0', fontSize: '2rem', fontWeight: 'bold', color: '#343a40' }}>{resolvidos}</p>
-        </div>
+      {/* KPIs agregados no backend via SQL */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem', marginBottom: '1.8rem' }}>
+        {[
+          { titulo: 'Total', valor: resumo.total, cor: '#6c757d' },
+          { titulo: 'Abertos', valor: resumo.abertos, cor: '#ffc107' },
+          { titulo: 'Em Andamento', valor: resumo.em_andamento, cor: '#17a2b8' },
+          { titulo: 'Resolvidos', valor: `${resumo.resolvidos} (${resumo.taxa_resolucao_pct}%)`, cor: '#28a745' },
+          {
+            titulo: 'MTTR (Horas)',
+            valor: resumo.tempo_medio_resolucao_horas !== null ? `${resumo.tempo_medio_resolucao_horas}h` : 'N/A',
+            cor: '#004aad',
+          },
+          {
+            titulo: 'Concordância IA',
+            valor: resumo.taxa_concordancia_ia_pct !== null ? `${resumo.taxa_concordancia_ia_pct}%` : 'N/A',
+            cor: '#6f42c1',
+          },
+        ].map((card) => (
+          <div key={card.titulo} style={{ background: 'white', padding: '1.2rem', borderRadius: '8px', boxShadow: '0 2px 4px rgba(0,0,0,0.05)', borderLeft: `5px solid ${card.cor}` }}>
+            <h4 style={{ margin: 0, color: '#6c757d', fontSize: '0.82rem', textTransform: 'uppercase' }}>{card.titulo}</h4>
+            <p style={{ margin: '0.45rem 0 0 0', fontSize: '1.6rem', fontWeight: 'bold', color: '#343a40' }}>{card.valor}</p>
+          </div>
+        ))}
       </div>
 
-      {/* Toast de Feedback (Heurística #1) */}
-      {notificacao && (
-        <div
-          style={{
-            position: 'fixed',
-            top: '20px',
-            right: '20px',
-            background: notificacao.tipo === 'erro' ? '#d9534f' : '#28a745',
-            color: 'white',
-            padding: '12px 20px',
-            borderRadius: '6px',
-            boxShadow: '0 4px 12px rgba(0,0,0,0.2)',
-            zIndex: 3000,
-            fontWeight: 'bold'
-          }}
-        >
-          {notificacao.texto}
-        </div>
-      )}
-
-      {/* Mapa de Calor ocupando toda a largura com legenda visual (Heurística #6) */}
-      <div style={{ position: 'relative', background: 'white', borderRadius: '8px', boxShadow: '0 4px 6px rgba(0,0,0,0.1)', marginBottom: '2rem', overflow: 'hidden', height: '400px' }}>
-        <MapContainer center={centroSalvador} zoom={13} style={{ height: '100%', width: '100%' }}>
-          <TileLayer
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-            attribution='&copy; OpenStreetMap contributors'
-          />
-          <HeatmapLayer dados={ocorrenciasFiltradas} />
+      <div style={{ position: 'relative', background: 'white', borderRadius: '8px', boxShadow: '0 4px 6px rgba(0,0,0,0.1)', marginBottom: '1.8rem', overflow: 'hidden', height: '380px' }}>
+        <MapContainer center={CENTRO_SALVADOR} zoom={13} style={{ height: '100%', width: '100%' }}>
+          <TileLayer url={TILE_URL} attribution="&copy; OpenStreetMap contributors" />
+          <HeatmapLayer dados={ocorrencias} />
         </MapContainer>
-
-        {/* Legenda do Mapa de Calor */}
-        <div style={{ position: 'absolute', bottom: '15px', right: '15px', zIndex: 1000, background: 'rgba(255,255,255,0.92)', padding: '8px 12px', borderRadius: '6px', boxShadow: '0 2px 6px rgba(0,0,0,0.2)', fontSize: '0.8rem' }}>
+        <div style={{ position: 'absolute', bottom: '15px', right: '15px', zIndex: 1000, background: 'rgba(255,255,255,0.92)', padding: '8px 12px', borderRadius: '6px', fontSize: '0.8rem' }}>
           <strong style={{ display: 'block', marginBottom: '4px', color: '#343a40' }}>Concentração de Chamados</strong>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <span>Baixa</span>
@@ -193,22 +254,26 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* Barra de Busca e Filtros (Heurística #7) */}
       <div style={{ display: 'flex', gap: '1rem', marginBottom: '1rem', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
         <input
           type="text"
           value={busca}
-          onChange={(e) => setBusca(e.target.value)}
+          onChange={(e) => {
+            setBusca(e.target.value);
+            setPagina(1);
+          }}
           placeholder="🔍 Buscar por protocolo, tipo, descrição ou secretaria..."
           style={{ flex: 1, minWidth: '260px', padding: '0.75rem 1rem', borderRadius: '6px', border: '1px solid #ced4da', fontSize: '0.95rem' }}
         />
-        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-          <span style={{ fontWeight: 'bold', color: '#495057', fontSize: '0.9rem' }}>Filtrar Status:</span>
+        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
           {['Todos', 'Aberto', 'Em Andamento', 'Resolvido'].map((statusOpcao) => (
             <button
               key={statusOpcao}
               type="button"
-              onClick={() => setFiltroStatus(statusOpcao)}
+              onClick={() => {
+                setFiltroStatus(statusOpcao);
+                setPagina(1);
+              }}
               style={{
                 padding: '0.55rem 0.9rem',
                 borderRadius: '20px',
@@ -217,7 +282,7 @@ export default function Dashboard() {
                 color: filtroStatus === statusOpcao ? 'white' : '#495057',
                 fontWeight: 'bold',
                 cursor: 'pointer',
-                fontSize: '0.85rem'
+                fontSize: '0.85rem',
               }}
             >
               {statusOpcao}
@@ -226,67 +291,91 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* Tabela de Dados */}
+      {/* Resumo Territorial por Prefeitura-Bairro */}
+      {territoriosResumo.some((t) => t.total > 0) && (
+        <div style={{ background: 'white', borderRadius: '8px', padding: '1rem 1.2rem', marginBottom: '1.5rem', boxShadow: '0 2px 4px rgba(0,0,0,0.06)' }}>
+          <h4 style={{ margin: '0 0 0.75rem 0', color: '#004aad', fontSize: '0.95rem' }}>
+            🗺️ Demandas por Prefeitura-Bairro
+          </h4>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem' }}>
+            {territoriosResumo.filter((t) => t.total > 0).map((t) => (
+              <span key={t.prefeitura_bairro_id} style={{ background: '#f1f5f9', padding: '0.4rem 0.75rem', borderRadius: '999px', fontSize: '0.82rem', color: '#1e293b' }}>
+                <strong>{t.prefeitura_bairro}:</strong> {t.total} ({t.taxa_resolucao_pct}% resol.)
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div style={{ overflowX: 'auto', background: 'white', borderRadius: '8px', boxShadow: '0 4px 6px rgba(0,0,0,0.1)' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
           <thead>
             <tr style={{ background: '#343a40', color: 'white' }}>
               <th style={{ padding: '1rem' }}>Protocolo</th>
-              <th style={{ padding: '1rem' }}>Data</th>
-              <th style={{ padding: '1rem' }}>Tipo</th>
+              <th style={{ padding: '1rem' }}>Território</th>
+              <th style={{ padding: '1rem' }}>Tipo / Apoios</th>
               <th style={{ padding: '1rem' }}>Descrição</th>
-              <th style={{ padding: '1rem' }}>Urgência (IA)</th>
-              <th style={{ padding: '1rem' }}>Órgão Sugerido (IA)</th>
-              <th style={{ padding: '1rem' }}>Status (Ação)</th>
+              <th style={{ padding: '1rem' }}>Urgência</th>
+              <th style={{ padding: '1rem' }}>Órgão / HITL</th>
+              <th style={{ padding: '1rem' }}>Status</th>
             </tr>
           </thead>
           <tbody>
             {carregando ? (
-              <tr>
-                <td colSpan="7" style={{ padding: '2rem', textAlign: 'center', color: '#6c757d' }}>
-                  Carregando chamados...
-                </td>
-              </tr>
-            ) : ocorrenciasFiltradas.length === 0 ? (
-              <tr>
-                <td colSpan="7" style={{ padding: '2rem', textAlign: 'center', color: '#6c757d' }}>
-                  Nenhuma ocorrência encontrada para os filtros selecionados.
-                </td>
-              </tr>
+              <tr><td colSpan="7" style={{ padding: '2rem', textAlign: 'center', color: '#6c757d' }}>Carregando chamados...</td></tr>
+            ) : ocorrencias.length === 0 ? (
+              <tr><td colSpan="7" style={{ padding: '2rem', textAlign: 'center', color: '#6c757d' }}>Nenhuma ocorrência encontrada para os filtros selecionados.</td></tr>
             ) : (
-              ocorrenciasFiltradas.map((occ) => (
+              ocorrencias.map((occ) => (
                 <tr key={occ.id} style={{ borderBottom: '1px solid #dee2e6' }}>
-                  <td style={{ padding: '1rem', fontWeight: 'bold', color: '#495057', fontFamily: 'monospace' }}>{occ.protocolo}</td>
-                  <td style={{ padding: '1rem', color: '#6c757d', fontSize: '0.9rem' }}>{occ.data_criacao}</td>
-                  <td style={{ padding: '1rem', fontWeight: 'bold' }}>{occ.tipo}</td>
-                  <td
-                    title={occ.descricao || 'Sem descrição'}
-                    style={{ padding: '1rem', maxWidth: '240px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', cursor: 'help' }}
-                  >
+                  <td style={{ padding: '1rem', fontWeight: 'bold', color: '#495057', fontFamily: 'monospace' }}>
+                    {occ.protocolo}
+                    <div style={{ fontSize: '0.75rem', color: '#6c757d', fontFamily: 'sans-serif', fontWeight: 'normal' }}>
+                      {occ.data_criacao_formatada || occ.data_criacao}
+                    </div>
+                  </td>
+                  <td style={{ padding: '1rem', fontSize: '0.86rem', color: '#334155' }}>
+                    <strong>{occ.bairro || 'Não identificado'}</strong>
+                    <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{occ.prefeitura_bairro || '—'}</div>
+                  </td>
+                  <td style={{ padding: '1rem', fontWeight: 'bold' }}>
+                    {occ.tipo}
+                    {occ.total_apoios > 0 && (
+                      <div style={{ fontSize: '0.75rem', color: '#0f766e', fontWeight: '600' }}>👍 {occ.total_apoios} apoio(s)</div>
+                    )}
+                  </td>
+                  <td title={occ.descricao || 'Sem descrição'} style={{ padding: '1rem', maxWidth: '220px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {occ.descricao}
                   </td>
                   <td style={{ padding: '1rem' }}>
-                    <span style={{ ...corUrgencia(occ.urgencia), padding: '4px 10px', borderRadius: '12px', fontSize: '0.8rem', fontWeight: 'bold' }}>
-                      {occ.urgencia || 'Não avaliada'}
-                    </span>
+                    <UrgenciaBadge urgencia={occ.urgencia} />
+                    {occ.requer_revisao_humana && !occ.revisado_manual && (
+                      <div style={{ fontSize: '0.72rem', color: '#b45309', marginTop: '4px', fontWeight: '600' }}>⚠ Revisar IA</div>
+                    )}
                   </td>
-                  <td style={{ padding: '1rem', fontWeight: 'bold', color: '#004aad', fontSize: '0.9rem' }}>
-                    {occ.secretaria_sugerida || 'Triagem Manual'}
+                  <td style={{ padding: '1rem', fontSize: '0.88rem' }}>
+                    <div style={{ fontWeight: 'bold', color: '#004aad' }}>{occ.secretaria_atribuida || occ.secretaria_sugerida}</div>
+                    <button
+                      type="button"
+                      onClick={() => abrirRevisaoHitl(occ)}
+                      style={{ marginTop: '4px', fontSize: '0.75rem', padding: '2px 8px', borderRadius: '4px', border: '1px solid #cbd5e1', background: '#f8fafc', cursor: 'pointer' }}
+                    >
+                      {occ.revisado_manual ? '✓ Revisado' : 'Revisar IA'}
+                    </button>
                   </td>
                   <td style={{ padding: '1rem' }}>
                     <select
                       value={occ.status}
+                      disabled={atualizandoId === occ.id}
                       onChange={(e) => atualizarStatus(occ.id, e.target.value)}
                       style={{
                         padding: '0.5rem',
                         borderRadius: '4px',
                         border: '1px solid #ced4da',
                         background: occ.status === 'Aberto' ? '#fff3cd' : occ.status === 'Em Andamento' ? '#cce5ff' : '#d4edda',
-                        color: '#212529',
                         fontWeight: 'bold',
                         cursor: 'pointer',
                         width: '100%',
-                        fontFamily: fonteCorpo
                       }}
                     >
                       <option value="Aberto">Aberto</option>
@@ -301,6 +390,71 @@ export default function Dashboard() {
         </table>
       </div>
 
+      {revisandoOcc && (
+        <div
+          onClick={() => setRevisandoOcc(null)}
+          style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.5)', zIndex: 3100, display: 'flex', justifyContent: 'center', alignItems: 'center' }}
+        >
+          <form
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={salvarRevisaoHitl}
+            style={{ background: 'white', borderRadius: '12px', padding: '1.5rem', width: '90%', maxWidth: '420px', display: 'flex', flexDirection: 'column', gap: '0.9rem' }}
+          >
+            <h3 style={{ margin: 0, color: '#004aad' }}>Revisão Humana (HITL) — {revisandoOcc.protocolo}</h3>
+            <div style={{ fontSize: '0.84rem', color: '#475569' }}>
+              Sugestão IA: <strong>{revisandoOcc.urgencia_ia}</strong> / <strong>{revisandoOcc.secretaria_sugerida}</strong>
+            </div>
+            <label style={{ fontSize: '0.85rem', fontWeight: '600' }}>
+              Urgência Final
+              <select value={revUrgencia} onChange={(e) => setRevUrgencia(e.target.value)} style={{ width: '100%', padding: '0.5rem', marginTop: '4px' }}>
+                <option value="Baixa">Baixa</option>
+                <option value="Média">Média</option>
+                <option value="Alta">Alta</option>
+              </select>
+            </label>
+            <label style={{ fontSize: '0.85rem', fontWeight: '600' }}>
+              Secretaria Responsável
+              <select value={revSecretaria} onChange={(e) => setRevSecretaria(e.target.value)} style={{ width: '100%', padding: '0.5rem', marginTop: '4px' }}>
+                <option value="SEMAN">SEMAN</option>
+                <option value="TRANSALVADOR">TRANSALVADOR</option>
+                <option value="LIMPURB">LIMPURB</option>
+                <option value="DESAL">DESAL</option>
+              </select>
+            </label>
+            <label style={{ fontSize: '0.85rem', fontWeight: '600' }}>
+              Observação (opcional)
+              <input value={revObs} onChange={(e) => setRevObs(e.target.value)} placeholder="Justificativa da triagem" style={{ width: '100%', padding: '0.5rem', marginTop: '4px', boxSizing: 'border-box' }} />
+            </label>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+              <button type="button" onClick={() => setRevisandoOcc(null)} style={{ padding: '0.5rem 1rem', borderRadius: '6px', border: '1px solid #cbd5e1', background: 'white', cursor: 'pointer' }}>Cancelar</button>
+              <button type="submit" style={{ padding: '0.5rem 1rem', borderRadius: '6px', border: 'none', background: '#004aad', color: 'white', fontWeight: 'bold', cursor: 'pointer' }}>Confirmar Revisão</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Paginação server-side */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '1rem', fontSize: '0.9rem', color: '#495057' }}>
+        <span>Exibindo página {meta.page} de {meta.total_pages} ({meta.total} registros filtrados)</span>
+        <div style={{ display: 'flex', gap: '0.5rem' }}>
+          <button
+            type="button"
+            disabled={pagina <= 1}
+            onClick={() => setPagina((p) => Math.max(1, p - 1))}
+            style={{ padding: '0.5rem 0.9rem', borderRadius: '6px', border: '1px solid #ced4da', background: 'white', cursor: pagina <= 1 ? 'not-allowed' : 'pointer' }}
+          >
+            ← Anterior
+          </button>
+          <button
+            type="button"
+            disabled={pagina >= meta.total_pages}
+            onClick={() => setPagina((p) => p + 1)}
+            style={{ padding: '0.5rem 0.9rem', borderRadius: '6px', border: '1px solid #ced4da', background: 'white', cursor: pagina >= meta.total_pages ? 'not-allowed' : 'pointer' }}
+          >
+            Próxima →
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

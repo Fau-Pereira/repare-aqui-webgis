@@ -1,0 +1,18 @@
+{
+  "metadata": {
+    "descricao": "Tabela demográfica e de vulnerabilidade de referência por Prefeitura-Bairro de Salvador-BA para análises de equidade territorial e taxa por 100 mil habitantes. NÃO representa microdados oficiais consolidados do Censo IBGE 2022; substitua pelos dados censitários oficiais do IBGE/SEI-BA em produção.",
+    "fonte": "Referência analítica demonstrativa (substituível por IBGE Censo 2022)"
+  },
+  "territorios": [
+    {"prefeitura_bairro": "I - Centro / Brotas", "populacao_ref": 265000, "indice_vulnerabilidade": 0.42, "faixa_vulnerabilidade": "Média"},
+    {"prefeitura_bairro": "II - Subúrbio / Ilhas", "populacao_ref": 340000, "indice_vulnerabilidade": 0.84, "faixa_vulnerabilidade": "Alta"},
+    {"prefeitura_bairro": "III - Cajazeiras", "populacao_ref": 210000, "indice_vulnerabilidade": 0.78, "faixa_vulnerabilidade": "Alta"},
+    {"prefeitura_bairro": "IV - Itapuã / Ipitanga", "populacao_ref": 295000, "indice_vulnerabilidade": 0.52, "faixa_vulnerabilidade": "Média"},
+    {"prefeitura_bairro": "V - Cidade Baixa", "populacao_ref": 180000, "indice_vulnerabilidade": 0.65, "faixa_vulnerabilidade": "Média"},
+    {"prefeitura_bairro": "VI - Barra / Pituba", "populacao_ref": 310000, "indice_vulnerabilidade": 0.18, "faixa_vulnerabilidade": "Baixa"},
+    {"prefeitura_bairro": "VII - Liberdade / São Caetano", "populacao_ref": 270000, "indice_vulnerabilidade": 0.72, "faixa_vulnerabilidade": "Alta"},
+    {"prefeitura_bairro": "VIII - Cabula / Tancredo Neves", "populacao_ref": 325000, "indice_vulnerabilidade": 0.68, "faixa_vulnerabilidade": "Média"},
+    {"prefeitura_bairro": "IX - Pau da Lima", "populacao_ref": 230000, "indice_vulnerabilidade": 0.76, "faixa_vulnerabilidade": "Alta"},
+    {"prefeitura_bairro": "X - Valéria", "populacao_ref": 115000, "indice_vulnerabilidade": 0.82, "faixa_vulnerabilidade": "Alta"}
+  ]
+}

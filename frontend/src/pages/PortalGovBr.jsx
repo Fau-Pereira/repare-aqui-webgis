@@ -1,6 +1,24 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import { publicApi } from '../services/api';
+import { useAuth } from '../context/useAuth';
+
+function validarCpfDigitos(cpf) {
+  const digitos = cpf.replace(/\D/g, '');
+  if (digitos.length !== 11 || /^(\d)\1{10}$/.test(digitos)) return false;
+
+  let soma = 0;
+  for (let i = 0; i < 9; i++) soma += Number(digitos[i]) * (10 - i);
+  let dv1 = (soma * 10) % 11;
+  if (dv1 === 10) dv1 = 0;
+
+  soma = 0;
+  for (let i = 0; i < 10; i++) soma += Number(digitos[i]) * (11 - i);
+  let dv2 = (soma * 10) % 11;
+  if (dv2 === 10) dv2 = 0;
+
+  return Number(digitos[9]) === dv1 && Number(digitos[10]) === dv2;
+}
 
 export default function PortalGovBr() {
   const [etapa, setEtapa] = useState(1); // 1: CPF, 2: Senha
@@ -9,6 +27,7 @@ export default function PortalGovBr() {
   const [senha, setSenha] = useState('');
   const [erro, setErro] = useState('');
   const [redirecionando, setRedirecionando] = useState(false);
+  const { loginCidadao } = useAuth();
   const navigate = useNavigate();
 
   const formatarCPF = (valor) => {
@@ -21,9 +40,8 @@ export default function PortalGovBr() {
 
   const avancarParaSenha = (e) => {
     e.preventDefault();
-    const apenasDigitos = cpf.replace(/\D/g, '');
-    if (apenasDigitos.length !== 11) {
-      setErro('Digite um CPF válido com 11 números.');
+    if (!validarCpfDigitos(cpf)) {
+      setErro('Digite um CPF válido (11 dígitos com dígitos verificadores válidos).');
       return;
     }
     setErro('');
@@ -36,23 +54,22 @@ export default function PortalGovBr() {
     setRedirecionando(true);
 
     try {
-      const res = await axios.post('/api/auth/login-govbr', {
+      const res = await publicApi.post('/auth/login-govbr', {
         cpf,
         nome,
         senha
       });
 
-      localStorage.setItem('usuario', JSON.stringify(res.data.usuario));
+      loginCidadao(res.data.access_token, res.data.usuario);
 
-      // Simula o tempo do redirecionamento OAuth de volta para a aplicação RepareAqui
       setTimeout(() => {
         navigate('/mapa');
-      }, 800);
+      }, 600);
     } catch (error) {
       setRedirecionando(false);
       setErro(
         error.response?.data?.erro ||
-        'Não foi possível autenticar no gov.br. Verifique se o backend está ativo.'
+        'Não foi possível autenticar. Verifique se o backend está ativo.'
       );
     }
   };
@@ -67,8 +84,13 @@ export default function PortalGovBr() {
           <span style={{ color: '#168821' }}>v</span>
           <span style={{ color: '#1351B4' }}>.br</span>
         </div>
-        <span style={{ fontSize: '0.85rem', color: '#555' }}>Ambiente de Autenticação Unificada (SSO)</span>
+        <span style={{ fontSize: '0.85rem', color: '#854d0e', fontWeight: '700' }}>Simulação Local de Demonstração (Não Oficial)</span>
       </header>
+
+      {/* Aviso Obrigatório de Simulação (Governança e LGPD) */}
+      <div style={{ background: '#fef3c7', borderBottom: '2px solid #f59e0b', color: '#78350f', padding: '0.75rem 1.5rem', textAlign: 'center', fontSize: '0.88rem', fontWeight: '600' }}>
+        ⚠️ AMBIENTE DE DEMONSTRAÇÃO: Esta tela simula localmente o fluxo gov.br e NÃO possui integração oficial OIDC. Não informe sua senha real do gov.br — utilize uma senha fictícia de teste (mín. 6 caracteres).
+      </div>
 
       {/* Corpo Principal */}
       <main style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '3rem 1rem' }}>
@@ -161,13 +183,14 @@ export default function PortalGovBr() {
 
               <div>
                 <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 'bold', color: '#333', marginBottom: '0.4rem' }}>
-                  Digite sua senha do gov.br:
+                  Senha de teste (mín. 6 caracteres — não use senha real):
                 </label>
                 <input
                   type="password"
                   value={senha}
+                  minLength={6}
                   onChange={(e) => setSenha(e.target.value)}
-                  placeholder="Digite sua senha atual"
+                  placeholder="Digite uma senha de teste"
                   required
                   style={{ width: '100%', padding: '0.75rem', fontSize: '1rem', borderRadius: '4px', border: '1px solid #888', boxSizing: 'border-box' }}
                 />
