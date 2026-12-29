@@ -18,7 +18,7 @@ O **RepareAqui** é uma plataforma WebGIS voltada para cidades inteligentes (*Sm
 * **Usabilidade baseada nas 10 Heurísticas de Nielsen:**
   * Feedback visual não-bloqueante (*Toasts*), prevenção de duplo envio durante análise da IA, cancelamento do modo de seleção via botão ou tecla `Esc`, e exibição das colunas **Urgência (IA)** e **Órgão Sugerido (IA)** com busca e filtro por status no Painel Corporativo.
 * **Segurança, Clean Code e Exportação SIG:**
-  * Proteção contra *SQL Injection* via queries parametrizadas, validação rigorosa de coordenadas e payloads no [app.py](file:///home/fabio/Documentos/repare-aqui-webgis/app.py), e script modular [exportar_dados.py](file:///home/fabio/Documentos/repare-aqui-webgis/exportar_dados.py) para exportar dados em **CSV** e **GeoJSON** (compatível com QGIS).
+  * Autenticação **JWT + RBAC multi-nível**, proteção contra *SQL Injection* e *IDOR*, validação com **Pydantic v2**, remoção de EXIF em uploads e exportação **CSV/GeoJSON (RFC 7946)** anonimizada diretamente do banco principal (além de Portal de Transparência Ativa em `/transparencia`).
 
 ### Funcionalidades da Versão 1.1.0 (Mantidas e Aprimoradas)
 * **Triagem com Inteligência Artificial:** Integração com LLM (Google Gemini) via LangChain para analisar a descrição do problema, classificar o nível de urgência (`Baixa`, `Média`, `Alta`) e sugerir a secretaria responsável (`SEMAN`, `TRANSALVADOR`, `LIMPURB`, `DESAL`).
@@ -36,7 +36,16 @@ O **RepareAqui** é uma plataforma WebGIS voltada para cidades inteligentes (*Sm
 | `/login-corporativo` | `LoginCorporativo.jsx` | Acesso Corporativo da Prefeitura (Fundo Branco com letras azuis) via e-mail institucional e senha. |
 | `/mapa` | `Mapa.jsx` | Mapa interativo em tela cheia com menu flutuante, botão **Minha Localização**, contador de registros do usuário e abertura de chamados. |
 | `/minhas-solicitacoes` | `MinhasSolicitacoes.jsx` | Histórico completo das solicitações abertas pelo cidadão logado com acompanhamento de status. |
-| `/painel` | `Dashboard.jsx` | Painel de Gestão Municipal com métricas, **Mapa de Calor (Heatmap)** com legenda, busca, filtros de status e colunas da IA. |
+| `/painel` | `Dashboard.jsx` | Painel de Gestão Municipal com métricas (MTTR e Concordância IA), **Mapa de Calor ponderado**, filtros server-side, revisão **HITL** e exportação CSV/GeoJSON. |
+| `/transparencia` | `Transparencia.jsx` | Portal público de **Transparência Ativa (LAI / CC-BY-4.0)** com indicadores agregados, hotspots espaciais e download de Dados Abertos sem PII. |
+
+---
+
+## 📐 Documentação de Arquitetura
+
+* [Arquitetura Evolutiva (Operacional, PostGIS, IA e Lakehouse Medalhão)](docs/arquitetura/arquitetura_evolutiva.md)
+* [Decisões Arquiteturais — ADRs (`ADR-001` a `ADR-007`)](docs/arquitetura/decisoes_arquiteturais_adr.md)
+* [Evolução de Maturidade Técnica e Métricas Verificadas (P0 → P3)](docs/arquitetura/evolucao_maturidade.md)
 
 ---
 
@@ -150,13 +159,8 @@ npm run dev
 
 ---
 
-## 📦 Execução do Protótipo Leve e Exportação para QGIS (Opcional)
+## 📦 Protótipo Legado e Pipeline Analítico
 
-Na raiz do projeto também estão disponíveis o protótipo em SQLite (`app.py`) e o exportador de dados geográficos (`exportar_dados.py`):
-```bash
-# Rodar protótipo SQLite na porta 5000
-FLASK_DEBUG=1 python app.py
-
-# Exportar dados do banco.db para CSV e GeoJSON (QGIS)
-python exportar_dados.py
-```
+* O protótipo inicial em SQLite foi arquivado em [`legacy/prototipo_sqlite/`](legacy/prototipo_sqlite/README.md).
+* O pipeline analítico **Medalhão (Bronze / Silver / Gold)** e de **Inteligência Territorial** com DuckDB + Parquet encontra-se em [`data-analytics/`](data-analytics/medallion_pipeline.py).
+* A avaliação offline de qualidade da triagem (**Golden Dataset** com Precision, Recall, Macro-F1 e testes contra *prompt injection*) encontra-se em [`backend/evals/evaluate_triagem.py`](backend/evals/evaluate_triagem.py).

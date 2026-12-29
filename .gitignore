@@ -1,4 +1,9 @@
 # --------------------------
+# AUDITORIA INTERNA (MANTIDA LOCALMENTE)
+# --------------------------
+auditoria/
+
+# --------------------------
 # AMBIENTE E SEGREDOS
 # --------------------------
 .env
