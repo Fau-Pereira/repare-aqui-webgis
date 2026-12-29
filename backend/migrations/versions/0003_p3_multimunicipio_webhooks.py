@@ -1,14 +1,14 @@
 """P3: Parametrização multi-município e integrações webhook (Central 156 / OS)
 
 Revision ID: 0003_p3_multimunicipio_webhooks
-Revises: 0002_p2_postgis_territorios_ia_govtech
+Revises: 0002_p2_postgis
 Create Date: 2026-12-29
 """
 from alembic import op
 import sqlalchemy as sa
 
 revision = "0003_p3_multimunicipio_webhooks"
-down_revision = "0002_p2_postgis_territorios_ia_govtech"
+down_revision = "0002_p2_postgis"
 branch_labels = None
 depends_on = None
 

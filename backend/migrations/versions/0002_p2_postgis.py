@@ -1,13 +1,13 @@
 """P2: PostGIS (geom + GiST), unidades territoriais, auditoria IA, HITL, RBAC e apoios
 
-Revision ID: 0002_p2_postgis_territorios_ia_govtech
+Revision ID: 0002_p2_postgis
 Revises: 0001_initial_schema
 Create Date: 2026-12-29
 """
 from alembic import op
 import sqlalchemy as sa
 
-revision = "0002_p2_postgis_territorios_ia_govtech"
+revision = "0002_p2_postgis"
 down_revision = "0001_initial_schema"
 branch_labels = None
 depends_on = None
