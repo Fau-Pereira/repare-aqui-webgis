@@ -1,54 +1,35 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import { cidadaoApi } from '../services/api';
+import { useAuth } from '../context/useAuth';
+import { StatusBadge } from '../components/StatusBadge';
 
 export default function MinhasSolicitacoes() {
+  const { usuarioCidadao, logoutCidadao } = useAuth();
   const [solicitacoes, setSolicitacoes] = useState([]);
   const [carregando, setCarregando] = useState(true);
-  const [usuario, setUsuario] = useState(null);
   const navigate = useNavigate();
 
   useEffect(() => {
-    const dadosSalvos = localStorage.getItem('usuario');
-    if (!dadosSalvos) {
-      navigate('/login');
-      return;
-    }
-
-    try {
-      const userObj = JSON.parse(dadosSalvos);
-      setUsuario(userObj);
-      carregarHistorico(userObj);
-    } catch (e) {
-      navigate('/login');
-    }
-  }, [navigate]);
-
-  const carregarHistorico = async (userObj) => {
-    try {
-      const res = await axios.get('/api/cidadao/meu-historico', {
-        params: {
-          usuario_id: userObj.id,
-          email: userObj.email
+    const carregarHistorico = async () => {
+      try {
+        const res = await cidadaoApi.get('/cidadao/meu-historico');
+        setSolicitacoes(res.data);
+      } catch (error) {
+        if (error.response?.status === 401) {
+          logoutCidadao();
+          navigate('/login');
+          return;
         }
-      });
-      setSolicitacoes(res.data);
-    } catch (error) {
-      console.error('Erro ao buscar histórico de solicitações:', error);
-    } finally {
-      setCarregando(false);
-    }
-  };
+        console.error('Erro ao buscar histórico de solicitações:', error);
+      } finally {
+        setCarregando(false);
+      }
+    };
+    carregarHistorico();
+  }, [logoutCidadao, navigate]);
 
-  const estiloBadgeStatus = (status) => {
-    if (status === 'Resolvido') {
-      return { background: '#d4edda', color: '#155724', border: '1px solid #c3e6cb' };
-    }
-    if (status === 'Em Andamento') {
-      return { background: '#cce5ff', color: '#004085', border: '1px solid #b8daff' };
-    }
-    return { background: '#fff3cd', color: '#856404', border: '1px solid #ffeeba' };
-  };
+  const usuario = usuarioCidadao;
 
   return (
     <div style={{ minHeight: '100vh', backgroundColor: '#f4f7f6', fontFamily: 'sans-serif' }}>
@@ -136,18 +117,7 @@ export default function MinhasSolicitacoes() {
                 </div>
 
                 <div>
-                  <span
-                    style={{
-                      ...estiloBadgeStatus(item.status),
-                      padding: '0.45rem 0.9rem',
-                      borderRadius: '20px',
-                      fontWeight: 'bold',
-                      fontSize: '0.85rem',
-                      display: 'inline-block'
-                    }}
-                  >
-                    {item.status}
-                  </span>
+                  <StatusBadge status={item.status} />
                 </div>
               </div>
             ))}

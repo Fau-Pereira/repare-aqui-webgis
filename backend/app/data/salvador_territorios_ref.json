@@ -1,0 +1,105 @@
+{
+  "metadata": {
+    "descricao": "Malha territorial de referência simplificada de Salvador-BA (SRID 4326) para validação espacial, enriquecimento automático e testes. Substituível em produção pela malha vetorial oficial CONDER/GeoSalvador/IBGE via CLI `flask --app wsgi:app seed-territorios --geojson <arquivo>`.",
+    "srid": 4326,
+    "codigo_ibge_municipio": "2927408"
+  },
+  "municipio": {
+    "nome": "Salvador",
+    "codigo_ibge": "2927408",
+    "geometry": {
+      "type": "Polygon",
+      "coordinates": [[
+        [-38.70, -13.03],
+        [-38.30, -13.03],
+        [-38.30, -12.73],
+        [-38.70, -12.73],
+        [-38.70, -13.03]
+      ]]
+    }
+  },
+  "prefeituras_bairro": [
+    {
+      "nome": "I - Centro / Brotas",
+      "codigo": "PB-01",
+      "geometry": {"type": "Polygon", "coordinates": [[[-38.525, -12.995], [-38.485, -12.995], [-38.485, -12.960], [-38.525, -12.960], [-38.525, -12.995]]]},
+      "bairros": [
+        {"nome": "Centro Histórico", "geometry": {"type": "Polygon", "coordinates": [[[-38.525, -12.982], [-38.503, -12.982], [-38.503, -12.965], [-38.525, -12.965], [-38.525, -12.982]]]}},
+        {"nome": "Brotas", "geometry": {"type": "Polygon", "coordinates": [[[-38.503, -12.995], [-38.485, -12.995], [-38.485, -12.972], [-38.503, -12.972], [-38.503, -12.995]]]}}
+      ]
+    },
+    {
+      "nome": "VI - Barra / Pituba",
+      "codigo": "PB-06",
+      "geometry": {"type": "Polygon", "coordinates": [[[-38.540, -13.025], [-38.435, -13.025], [-38.435, -12.982], [-38.540, -12.982], [-38.540, -13.025]]]},
+      "bairros": [
+        {"nome": "Barra", "geometry": {"type": "Polygon", "coordinates": [[[-38.540, -13.018], [-38.515, -13.018], [-38.515, -12.995], [-38.540, -12.995], [-38.540, -13.018]]]}},
+        {"nome": "Pituba", "geometry": {"type": "Polygon", "coordinates": [[[-38.475, -13.015], [-38.445, -13.015], [-38.445, -12.985], [-38.475, -12.985], [-38.475, -13.015]]]}}
+      ]
+    },
+    {
+      "nome": "V - Cidade Baixa",
+      "codigo": "PB-05",
+      "geometry": {"type": "Polygon", "coordinates": [[[-38.530, -12.960], [-38.492, -12.960], [-38.492, -12.905], [-38.530, -12.905], [-38.530, -12.960]]]},
+      "bairros": [
+        {"nome": "Ribeira", "geometry": {"type": "Polygon", "coordinates": [[[-38.525, -12.930], [-38.492, -12.930], [-38.492, -12.905], [-38.525, -12.905], [-38.525, -12.930]]]}}
+      ]
+    },
+    {
+      "nome": "VII - Liberdade / São Caetano",
+      "codigo": "PB-07",
+      "geometry": {"type": "Polygon", "coordinates": [[[-38.492, -12.960], [-38.460, -12.960], [-38.460, -12.915], [-38.492, -12.915], [-38.492, -12.960]]]},
+      "bairros": [
+        {"nome": "Liberdade", "geometry": {"type": "Polygon", "coordinates": [[[-38.492, -12.960], [-38.472, -12.960], [-38.472, -12.935], [-38.492, -12.935], [-38.492, -12.960]]]}}
+      ]
+    },
+    {
+      "nome": "VIII - Cabula / Tancredo Neves",
+      "codigo": "PB-08",
+      "geometry": {"type": "Polygon", "coordinates": [[[-38.485, -12.982], [-38.430, -12.982], [-38.430, -12.935], [-38.485, -12.935], [-38.485, -12.982]]]},
+      "bairros": [
+        {"nome": "Cabula", "geometry": {"type": "Polygon", "coordinates": [[[-38.475, -12.972], [-38.445, -12.972], [-38.445, -12.942], [-38.475, -12.942], [-38.475, -12.972]]]}}
+      ]
+    },
+    {
+      "nome": "IV - Itapuã / Ipitanga",
+      "codigo": "PB-04",
+      "geometry": {"type": "Polygon", "coordinates": [[[-38.430, -13.005], [-38.310, -13.005], [-38.310, -12.880], [-38.430, -12.880], [-38.430, -13.005]]]},
+      "bairros": [
+        {"nome": "Itapuã", "geometry": {"type": "Polygon", "coordinates": [[[-38.395, -12.965], [-38.345, -12.965], [-38.345, -12.920], [-38.395, -12.920], [-38.395, -12.965]]]}}
+      ]
+    },
+    {
+      "nome": "IX - Pau da Lima",
+      "codigo": "PB-09",
+      "geometry": {"type": "Polygon", "coordinates": [[[-38.460, -12.935], [-38.405, -12.935], [-38.405, -12.895], [-38.460, -12.895], [-38.460, -12.935]]]},
+      "bairros": [
+        {"nome": "Pau da Lima", "geometry": {"type": "Polygon", "coordinates": [[[-38.450, -12.930], [-38.415, -12.930], [-38.415, -12.905], [-38.450, -12.905], [-38.450, -12.930]]]}}
+      ]
+    },
+    {
+      "nome": "III - Cajazeiras",
+      "codigo": "PB-03",
+      "geometry": {"type": "Polygon", "coordinates": [[[-38.435, -12.905], [-38.375, -12.905], [-38.375, -12.855], [-38.435, -12.855], [-38.435, -12.905]]]},
+      "bairros": [
+        {"nome": "Cajazeiras", "geometry": {"type": "Polygon", "coordinates": [[[-38.425, -12.900], [-38.385, -12.900], [-38.385, -12.865], [-38.425, -12.865], [-38.425, -12.900]]]}}
+      ]
+    },
+    {
+      "nome": "II - Subúrbio / Ilhas",
+      "codigo": "PB-02",
+      "geometry": {"type": "Polygon", "coordinates": [[[-38.680, -12.905], [-38.460, -12.905], [-38.460, -12.740], [-38.680, -12.740], [-38.680, -12.905]]]},
+      "bairros": [
+        {"nome": "Paripe", "geometry": {"type": "Polygon", "coordinates": [[[-38.495, -12.865], [-38.460, -12.865], [-38.460, -12.815], [-38.495, -12.815], [-38.495, -12.865]]]}}
+      ]
+    },
+    {
+      "nome": "X - Valéria",
+      "codigo": "PB-10",
+      "geometry": {"type": "Polygon", "coordinates": [[[-38.460, -12.895], [-38.400, -12.895], [-38.400, -12.835], [-38.460, -12.835], [-38.460, -12.895]]]},
+      "bairros": [
+        {"nome": "Valéria", "geometry": {"type": "Polygon", "coordinates": [[[-38.455, -12.890], [-38.415, -12.890], [-38.415, -12.850], [-38.455, -12.850], [-38.455, -12.890]]]}}
+      ]
+    }
+  ]
+}
